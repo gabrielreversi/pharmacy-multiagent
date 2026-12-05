@@ -43,6 +43,22 @@ User → FastAPI (/ask)
 
 Local stack is orchestrated with Docker Compose: `backend`, `worker`, `postgres`, `redis`, `qdrant`.
 
+## Architecture diagrams
+
+### Document ingestion pipeline
+
+![Document ingestion pipeline](images/pharmacy-ingestion-ppl.png)
+
+Leaflet PDFs are ingested asynchronously so the upload request never waits for extraction or embedding.
+
+1. The client sends one or more PDFs to the **Upload Service** (`POST /documents`).
+2. The service stores the original file in **Azure Blob Storage**, writes metadata and the blob path to **PostgreSQL**, and enqueues a message with `XADD` on a **Redis Stream**.
+3. An **ingestion worker** consumes the stream (`XREADGROUP` / `XACK`), updates document status/stage in Postgres, and runs the **IngestionPipeline**.
+4. Inside the pipeline: **Extract** (PDF → markdown), **Chunk**, **Embed**, then **Index**. Intermediate artifacts (`content.md`, chunk payloads) are written back to Blob as checkpoints.
+5. Vectors and payload metadata land in **Qdrant**, ready for the RAG agent.
+
+Postgres is the source of truth for status; Redis only notifies that work exists. Failed documents are isolated, and checkpoints allow a retry to resume from the last completed stage.
+
 ## Tech stack
 
 | Layer | Technology |
