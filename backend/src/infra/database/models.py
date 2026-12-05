@@ -1,8 +1,21 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
+from decimal import Decimal
 from enum import StrEnum
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy import (
+    BigInteger,
+    Date,
+    DateTime,
+    ForeignKey,
+    Identity,
+    Integer,
+    Numeric,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -62,3 +75,28 @@ class Document(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
     upload: Mapped[Upload] = relationship(back_populates="documents")
+
+
+SALES_SCHEMA = "vendas"
+
+
+class Sale(Base):
+    __tablename__ = "vendas"
+    __table_args__ = (
+        UniqueConstraint("source_file", "sale_id", name="uq_vendas_source_file_sale_id"),
+        {"schema": SALES_SCHEMA},
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    # sale_id vem do CSV e repete entre arquivos; a unicidade é (source_file, sale_id).
+    source_file: Mapped[str] = mapped_column(String(255))
+    sale_id: Mapped[int] = mapped_column(Integer)
+    product_name: Mapped[str] = mapped_column(Text)
+    price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    discount_percent: Mapped[Decimal] = mapped_column(Numeric(5, 2))
+    quantity: Mapped[int] = mapped_column(Integer)
+    sale_date: Mapped[date] = mapped_column(Date)
+    manufacturer: Mapped[str] = mapped_column(Text)
+    branch_code: Mapped[int] = mapped_column(Integer)
+    vendor_code: Mapped[int] = mapped_column(Integer)
+    payment_form: Mapped[int] = mapped_column(Integer)
